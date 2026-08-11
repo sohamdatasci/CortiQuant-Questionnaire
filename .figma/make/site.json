@@ -1,0 +1,10 @@
+{
+  "description": "Measure and analyze stress levels using validated assessments, providing users with personalized insights and recommendations for improved well-being.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
