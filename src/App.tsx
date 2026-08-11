@@ -985,14 +985,36 @@ export default function App() {
     setAnswers(next)
   }
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (questionIndex === 13) {
       setScreen('transition')
       return
     }
     if (questionIndex === 23) {
-      setScores(calcScores(answers))
+      const calculatedScores = calcScores(answers)
+      setScores(calculatedScores)
       setScreen('processing')
+      
+      try {
+        await fetch('http://localhost:3001/api/assessments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userInfo,
+            answers: {
+              msi: answers.slice(0, 14),
+              pss: answers.slice(14, 24)
+            },
+            scores: {
+              msiScore: calculatedScores.msi,
+              pssScore: calculatedScores.pss,
+              overallScore: calculatedScores.overall
+            }
+          })
+        })
+      } catch (err) {
+        console.error('Failed to save assessment', err)
+      }
       return
     }
     setQuestionIndex(prev => prev + 1)
