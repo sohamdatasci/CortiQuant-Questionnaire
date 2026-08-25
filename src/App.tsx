@@ -706,6 +706,7 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
   onPrev: () => void; onNext: () => void; onExit: () => void;
 }) {
   const q = ALL_QUESTIONS[questionIndex]
+  if (!q) return null // guard: index out of bounds during state transition
   const sec = SECTION_META[q.section]
   const opts = ANSWERS[q.answerType]
   const current = questionIndex + 1
@@ -1231,6 +1232,7 @@ export default function App() {
 
   const handleNext = async () => {
     const q = ALL_QUESTIONS[questionIndex]
+    if (!q) return
     const meta = SECTION_META[q.section]
     const isLastInSection = questionIndex === meta.end
 
