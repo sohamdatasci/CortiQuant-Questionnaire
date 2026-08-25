@@ -14,7 +14,10 @@ app.use(cors());
 app.use(express.json());
 
 // MongoDB Connection
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/cortiquant')
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/cortiquant', {
+  serverSelectionTimeoutMS: 30000,
+  socketTimeoutMS: 45000,
+})
   .then(() => console.log('Connected to MongoDB'))
   .catch(err => console.error('MongoDB connection error:', err));
 
@@ -24,21 +27,93 @@ app.post('/api/assessments', async (req, res) => {
     const { userInfo, answers, scores } = req.body;
     
     // Validate request body
-    if (!userInfo || !answers || !scores) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    if (!answers) {
+      return res.status(400).json({ error: 'Missing answers' });
     }
 
     const newAssessment = new Assessment({
-      userInfo,
+      userInfo: userInfo || {},
       answers,
-      scores
+      scores: scores || {}
     });
 
     const savedAssessment = await newAssessment.save();
+    console.log('Assessment saved:', savedAssessment._id);
     res.status(201).json(savedAssessment);
   } catch (error) {
     console.error('Error saving assessment:', error);
     res.status(500).json({ error: 'Failed to save assessment', details: error.message });
+  }
+});
+
+// Get all assessments
+app.get('/api/assessments', async (req, res) => {
+  try {
+    const assessments = await Assessment.find().sort({ createdAt: -1 });
+    res.json(assessments);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch assessments' });
+  }
+});
+
+// Get a single assessment by ID
+app.get('/api/assessments/:id', async (req, res) => {
+  try {
+    const assessment = await Assessment.findById(req.params.id);
+    if (!assessment) return res.status(404).json({ error: 'Assessment not found' });
+    res.json(assessment);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch assessment' });
+  }
+});
+
+// Export all assessments as JSON (analytics-ready)
+app.get('/api/export', async (req, res) => {
+  try {
+    const assessments = await Assessment.find().sort({ createdAt: -1 }).lean();
+    
+    // Flatten for CSV-like export
+    const flat = assessments.map(a => ({
+      id: a._id,
+      createdAt: a.createdAt,
+      // User info
+      name: a.userInfo?.name || '',
+      age: a.userInfo?.age || '',
+      gender: a.userInfo?.gender || '',
+      occupation: a.userInfo?.occupation || '',
+      workingHours: a.userInfo?.workingHours || '',
+      sleepHours: a.userInfo?.sleepHours || '',
+      exerciseFrequency: a.userInfo?.exerciseFrequency || '',
+      email: a.userInfo?.email || '',
+      previousIllness: a.userInfo?.previousIllness || '',
+      // MSI answers
+      ...Object.fromEntries((a.answers?.msi || []).map((v, i) => [`MSI_Q${i + 1}`, v])),
+      // WHO-5 answers
+      ...Object.fromEntries((a.answers?.who5 || []).map((v, i) => [`WHO5_Q${i + 1}`, v])),
+      // PSS-10 answers
+      ...Object.fromEntries((a.answers?.pss || []).map((v, i) => [`PSS_Q${i + 1}`, v])),
+      // DASS-21 answers
+      ...Object.fromEntries((a.answers?.dass || []).map((v, i) => [`DASS_Q${i + 1}`, v])),
+      // BRS answers
+      ...Object.fromEntries((a.answers?.brs || []).map((v, i) => [`BRS_Q${i + 1}`, v])),
+      // Scores
+      msiComposite: a.scores?.msiComposite ?? '',
+      msiMood: a.scores?.msiMood ?? '',
+      msiStress: a.scores?.msiStress ?? '',
+      msiRecov: a.scores?.msiRecov ?? '',
+      msiPhys: a.scores?.msiPhys ?? '',
+      who5Score: a.scores?.who5Score ?? '',
+      who5Stress: a.scores?.who5Stress ?? '',
+      pssScore: a.scores?.pssScore ?? '',
+      dassScore: a.scores?.dassScore ?? '',
+      brsScore: a.scores?.brsScore ?? '',
+      brsStress: a.scores?.brsStress ?? '',
+      overall: a.scores?.overall ?? '',
+    }));
+    
+    res.json(flat);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to export assessments' });
   }
 });
 
