@@ -698,9 +698,10 @@ function InfoScreen({ onNext }: { onNext: (info: UserInfo) => void }) {
 }
 
 // ─── Assessment Screen ────────────────────────────────────────────────────────
-function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, onExit }: {
+function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, onExit, isSubmitting, saveError }: {
   questionIndex: number; answers: (number | undefined)[]; onAnswer: (v: number) => void;
   onPrev: () => void; onNext: () => void; onExit: () => void;
+  isSubmitting?: boolean; saveError?: string | null;
 }) {
   const q = ALL_QUESTIONS[questionIndex]
   if (!q) return null // guard: index out of bounds during state transition
@@ -814,11 +815,21 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
 
             {/* Submit button — last question only */}
             {isLast && (
-              <button onClick={onNext} disabled={currentAnswer === undefined}
-                className="btn-primary w-full py-4 rounded-2xl text-base mt-4 accent-glow"
-                style={{ opacity: currentAnswer !== undefined ? 1 : 0.4, cursor: currentAnswer !== undefined ? 'pointer' : 'not-allowed' }}>
-                Submit Assessment →
-              </button>
+              <>
+                {saveError && (
+                  <div style={{ background: 'rgba(255,90,95,0.12)', border: '1px solid rgba(255,90,95,0.35)', borderRadius: 12, padding: '10px 14px', marginBottom: 12, fontSize: 13, color: '#FF5A5F', textAlign: 'center' }}>
+                    {saveError}
+                  </div>
+                )}
+                <button
+                  id="submit-assessment-btn"
+                  onClick={onNext}
+                  disabled={currentAnswer === undefined || isSubmitting}
+                  className="btn-primary w-full py-4 rounded-2xl text-base mt-4 accent-glow"
+                  style={{ opacity: (currentAnswer !== undefined && !isSubmitting) ? 1 : 0.4, cursor: (currentAnswer !== undefined && !isSubmitting) ? 'pointer' : 'not-allowed' }}>
+                  {isSubmitting ? 'Saving…' : 'Submit Assessment →'}
+                </button>
+              </>
             )}
 
             {/* Hint text for auto-advance */}
@@ -926,8 +937,7 @@ function ProcessingScreen({ onDone }: { onDone: () => void }) {
 // ─── Results Dashboard ────────────────────────────────────────────────────────
 function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAllScores>; userInfo: UserInfo }) {
   const overall = getStressCategory(scores.overall)
-
-
+  const [activeTab, setActiveTab] = useState('overview')
 
   return (
     <div className="min-h-screen pb-20" style={{ zIndex: 1, position: 'relative' }}>
@@ -1014,8 +1024,77 @@ function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAll
           </div>
         </div>
       </div>
+      
 
+      {/* ── Overview ── */}
+      {activeTab === 'overview' && (
+        <div className="px-4 md:px-12 space-y-6 animate-fade-in">
+          {/* Comparison bars per the spec */}
+          <div className="glass-strong rounded-3xl p-6 md:p-8">
+            <h3 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 20, marginBottom: 4 }}>Instrument Comparisons</h3>
+            <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, marginBottom: 28 }}>PSS-10, DASS-21, WHO-5, BRS: established, validated measures · MSI: provisional score bands, currently under scientific validation</p>
+            <div className="space-y-7">
+              <AnimatedBar value={scores.msiComposite} color="#F8B84E" label="MSI — Mind Stress Index" sublabel="16 items · provisional, under validation" />
+              <AnimatedBar value={scores.who5Stress}   color="#7fffd4" label="WHO-5 Well-Being (inverted)" sublabel="5 items · higher = lower well-being" />
+              <AnimatedBar value={scores.pssScore}     color="#F8B84E" label="PSS-10 — Perceived Stress" sublabel="10 items" />
+              <AnimatedBar value={scores.dassScore}    color="#F8B84E" label="DASS-21 Stress Subscale" sublabel="7 items" />
+              <AnimatedBar value={scores.brsStress}    color="#2CE6A6" label="BRS — Resilience Deficit" sublabel="6 items · higher = lower resilience" />
+            </div>
 
+            {/* Comparison cards from spec */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-10">
+              {[
+                {
+                  left: { label: 'MSI Mood', value: scores.msiMood, color: '#2CE6A6' },
+                  right: { label: 'WHO-5 (inverted)', value: scores.who5Stress, color: '#7fffd4' },
+                  note: 'Expect opposite direction correlation (r −0.35 to −0.55). Mood distress ↑ when well-being ↓.',
+                },
+                {
+                  left: { label: 'MSI Stress Load', value: scores.msiStress, color: '#2CE6A6' },
+                  right: { label: 'PSS-10', value: scores.pssScore, color: '#F8B84E' },
+                  note: 'Expect same direction (r 0.45 to 0.65). Both measure perceived/behavioural stress load.',
+                },
+                {
+                  left: { label: 'MSI Recovery', value: scores.msiRecov, color: '#2CE6A6' },
+                  right: { label: 'BRS Deficit', value: scores.brsStress, color: '#2CE6A6' },
+                  note: 'Expect opposite direction (r −0.30 to −0.50). Poor recovery correlates with low resilience.',
+                },
+                {
+                  left: { label: 'MSI Physical', value: scores.msiPhys, color: '#2CE6A6' },
+                  right: { label: 'DASS-21 Stress', value: scores.dassScore, color: '#F8B84E' },
+                  note: 'Expect same direction (r 0.35 to 0.55). Physical stress symptoms track DASS stress severity.',
+                },
+              ].map((card, i) => {
+                const diff = card.left.value - card.right.value
+                return (
+                  <div key={i} className="rounded-2xl p-5" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="text-center flex-1">
+                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{card.left.label}</div>
+                        <div style={{ fontFamily: 'Poppins', fontWeight: 800, fontSize: 28, color: card.left.color }}>{card.left.value}</div>
+                      </div>
+                      <div style={{ fontSize: 18, color: 'rgba(255,255,255,0.3)', padding: '0 8px' }}>↔</div>
+                      <div className="text-center flex-1">
+                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{card.right.label}</div>
+                        <div style={{ fontFamily: 'Poppins', fontWeight: 800, fontSize: 28, color: card.right.color }}>{card.right.value}</div>
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
+                      Δ <span style={{ color: diff > 0 ? '#F8B84E' : '#2CE6A6', fontWeight: 600 }}>{diff > 0 ? '+' : ''}{diff}</span>
+                    </div>
+                    <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.6 }}>{card.note}</p>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Footnote per spec */}
+            <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginTop: 24, lineHeight: 1.6 }}>
+              This shows this respondent's scores only. Statistical validity of the MSI is established across the full study sample, not a single response. PSS-10, DASS-21, WHO-5, and BRS are established, published instruments; MSI is currently undergoing its first concurrent-validity study against these gold-standard measures.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Action buttons */}
       <div className="px-4 md:px-12 mt-10">
@@ -1024,9 +1103,7 @@ function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAll
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
               { icon: '📄', label: 'Download PDF', color: '#2CE6A6', action: () => window.print() },
-              { icon: '✉️', label: 'Email Report', color: '#7fffd4', action: () => { } },
               { icon: '🔄', label: 'Retake Assessment', color: '#F8B84E', action: () => window.location.reload() },
-              { icon: '📞', label: 'Book Consultation', color: '#FF5A5F', action: () => { } },
             ].map(btn => (
               <button key={btn.label} onClick={btn.action}
                 className="rounded-2xl p-4 flex flex-col items-center gap-2 text-center"
@@ -1053,6 +1130,9 @@ export default function App() {
   const [scores, setScores] = useState(calcAllScores([]))
   // Track which section transition is pending
   const [pendingTransition, setPendingTransition] = useState<SectionKey | null>(null)
+  // Submission guard
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const handleAnswer = (value: number) => {
     setAnswers(prev => { const next = [...prev]; next[questionIndex] = value; return next })
@@ -1066,13 +1146,15 @@ export default function App() {
 
     if (isLastInSection) {
       if (q.section === 'BRS') {
-        // All done — go to processing
+        // All done — save to backend FIRST, then show results
+        if (isSubmitting) return // prevent double-submit
+        setIsSubmitting(true)
+        setSaveError(null)
+
         const calculatedScores = calcAllScores(answers)
-        setScores(calculatedScores)
-        setScreen('processing')
 
         try {
-          await fetch('http://localhost:3001/api/assessments', {
+          const res = await fetch('http://localhost:3002/api/assessments', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1087,8 +1169,24 @@ export default function App() {
               scores: calculatedScores
             })
           })
-        } catch (err) {
-          console.error('Failed to save assessment', err)
+
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}))
+            throw new Error(errBody.error || `Server error ${res.status}`)
+          }
+
+          const saved = await res.json()
+          console.log('Assessment saved successfully. ID:', saved._id)
+
+          // Only navigate after confirmed save
+          setScores(calculatedScores)
+          setScreen('processing')
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Unknown error'
+          console.error('Failed to save assessment:', msg)
+          setSaveError('Unable to save assessment. Please try again.')
+        } finally {
+          setIsSubmitting(false)
         }
       } else {
         setPendingTransition(q.section)
@@ -1129,6 +1227,8 @@ export default function App() {
           questionIndex={questionIndex} answers={answers}
           onAnswer={handleAnswer} onPrev={handlePrev} onNext={handleNext}
           onExit={() => setScreen('landing')}
+          isSubmitting={isSubmitting}
+          saveError={saveError}
         />
       )}
       {screen === 'transition' && pendingTransition && (

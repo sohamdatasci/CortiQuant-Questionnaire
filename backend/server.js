@@ -28,10 +28,10 @@ app.get('/', (req, res) => res.json({ status: 'ok', service: 'CortiQuant API' })
 app.post('/api/assessments', async (req, res) => {
   try {
     const { userInfo, answers, scores } = req.body;
-    
+
     // Validate request body
     if (!answers) {
-      return res.status(400).json({ error: 'Missing answers' });
+      return res.status(400).json({ success: false, error: 'Missing answers' });
     }
 
     const newAssessment = new Assessment({
@@ -42,12 +42,20 @@ app.post('/api/assessments', async (req, res) => {
 
     const savedAssessment = await newAssessment.save();
     console.log('Assessment saved:', savedAssessment._id);
-    res.status(201).json(savedAssessment);
+
+    res.status(201).json({
+      success: true,
+      message: 'Assessment saved successfully',
+      assessment: { id: savedAssessment._id },
+      // Also expose the full document so the frontend can read _id directly
+      _id: savedAssessment._id,
+    });
   } catch (error) {
     console.error('Error saving assessment:', error);
-    res.status(500).json({ error: 'Failed to save assessment', details: error.message });
+    res.status(500).json({ success: false, error: 'Failed to save assessment', details: error.message });
   }
 });
+
 
 // Get all assessments
 app.get('/api/assessments', async (req, res) => {
@@ -61,11 +69,16 @@ app.get('/api/assessments', async (req, res) => {
 
 // Get a single assessment by ID
 app.get('/api/assessments/:id', async (req, res) => {
+  console.log('GET /api/assessments/:id', req.params.id);
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid assessment ID' });
+    }
     const assessment = await Assessment.findById(req.params.id);
     if (!assessment) return res.status(404).json({ error: 'Assessment not found' });
     res.json(assessment);
   } catch (error) {
+    console.error('Error fetching assessment:', error);
     res.status(500).json({ error: 'Failed to fetch assessment' });
   }
 });
