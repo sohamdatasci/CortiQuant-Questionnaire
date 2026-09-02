@@ -1,9 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
-import {
-  RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer,
-} from 'recharts'
 
-// ─── Types ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 type Screen = 'landing' | 'consent' | 'info' | 'assessment' | 'transition' | 'processing' | 'results'
 type SectionKey = 'MSI' | 'WHO5' | 'PSS' | 'DASS' | 'BRS'
 
@@ -13,7 +10,7 @@ interface UserInfo {
   previousIllness: string;
 }
 
-// ─── Question / Answer types ──────────────────────────────────────────────────
+// â”€â”€â”€ Question / Answer types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 interface Question {
   id: string
   text: string
@@ -133,11 +130,11 @@ const ALL_QUESTIONS: Question[] = [
 
 // Section boundaries: index ranges (inclusive)
 const SECTION_META: Record<SectionKey, { start: number; end: number; label: string; color: string; count: number; timeMin: number }> = {
-  MSI:  { start: 0,  end: 15, label: 'MSI',              color: '#2CE6A6', count: 16, timeMin: 4 },
-  WHO5: { start: 16, end: 20, label: 'WHO-5 Well-Being', color: '#7fffd4', count: 5,  timeMin: 1 },
-  PSS:  { start: 21, end: 30, label: 'PSS-10',            color: '#F8B84E', count: 10, timeMin: 2 },
-  DASS: { start: 31, end: 37, label: 'DASS-21 Stress',   color: '#F8B84E', count: 7,  timeMin: 2 },
-  BRS:  { start: 38, end: 43, label: 'Brief Resilience',  color: '#2CE6A6', count: 6,  timeMin: 1 },
+  MSI: { start: 0, end: 15, label: 'MSI', color: '#2CE6A6', count: 16, timeMin: 4 },
+  WHO5: { start: 16, end: 20, label: 'WHO-5 Well-Being', color: '#7fffd4', count: 5, timeMin: 1 },
+  PSS: { start: 21, end: 30, label: 'PSS-10', color: '#F8B84E', count: 10, timeMin: 2 },
+  DASS: { start: 31, end: 37, label: 'DASS-21 Stress', color: '#F8B84E', count: 7, timeMin: 2 },
+  BRS: { start: 38, end: 43, label: 'Brief Resilience', color: '#2CE6A6', count: 6, timeMin: 1 },
 }
 
 const SECTION_ORDER: SectionKey[] = ['MSI', 'WHO5', 'PSS', 'DASS', 'BRS']
@@ -148,22 +145,22 @@ const TRANSITION_INFO: Record<SectionKey, { title: string; body: string; next: s
   MSI: {
     title: 'MSI Complete!',
     body: "You've finished the Mind Stress Index. Next is the WHO-5 Well-Being Index — just 5 quick questions about your well-being over the past two weeks.",
-    next: 'Continue to WHO-5 →',
+    next: 'Continue to WHO-5 →'
   },
   WHO5: {
     title: 'WHO-5 Complete!',
     body: 'Great. Now we move to the PSS-10 — the Perceived Stress Scale. 10 questions about the last month.',
-    next: 'Continue to PSS-10 →',
+    next: 'Continue to PSS-10 →'
   },
   PSS: {
     title: 'PSS-10 Complete!',
     body: "Almost there. The DASS-21 Stress subscale has 7 questions about how you've felt over the past week.",
-    next: 'Continue to DASS-21 →',
+    next: 'Continue to DASS-21 →'
   },
   DASS: {
     title: 'DASS-21 Complete!',
     body: "Last section! The Brief Resilience Scale has 6 questions about how you bounce back from hard times.",
-    next: 'Continue to BRS →',
+    next: 'Continue to BRS →'
   },
   BRS: { title: '', body: '', next: '' }, // triggers processing, not another transition
 }
@@ -173,24 +170,24 @@ function calcAllScores(answers: (number | undefined)[]) {
   const get = (i: number) => answers[i] ?? 0
 
   // MSI subscales (each 4 items, raw 4–20, composite 0–100)
-  const msiMoodRaw    = get(0) + get(1) + get(2) + get(3)
-  const msiStressRaw  = get(4) + get(5) + get(6) + get(7)
-  const msiRecovRaw   = get(8) + get(9) + get(10) + get(11)
-  const msiPhysRaw    = get(12) + get(13) + get(14) + get(15)
-  const msiTotalRaw   = msiMoodRaw + msiStressRaw + msiRecovRaw + msiPhysRaw
-  const msiComposite  = Math.round(((msiTotalRaw - 16) / 64) * 100)
-  const msiMood       = Math.round(((msiMoodRaw - 4) / 16) * 100)
-  const msiStress     = Math.round(((msiStressRaw - 4) / 16) * 100)
-  const msiRecov      = Math.round(((msiRecovRaw - 4) / 16) * 100)
-  const msiPhys       = Math.round(((msiPhysRaw - 4) / 16) * 100)
+  const msiMoodRaw = get(0) + get(1) + get(2) + get(3)
+  const msiStressRaw = get(4) + get(5) + get(6) + get(7)
+  const msiRecovRaw = get(8) + get(9) + get(10) + get(11)
+  const msiPhysRaw = get(12) + get(13) + get(14) + get(15)
+  const msiTotalRaw = msiMoodRaw + msiStressRaw + msiRecovRaw + msiPhysRaw
+  const msiComposite = Math.round(((msiTotalRaw - 16) / 64) * 100)
+  const msiMood = Math.round(((msiMoodRaw - 4) / 16) * 100)
+  const msiStress = Math.round(((msiStressRaw - 4) / 16) * 100)
+  const msiRecov = Math.round(((msiRecovRaw - 4) / 16) * 100)
+  const msiPhys = Math.round(((msiPhysRaw - 4) / 16) * 100)
 
   // WHO-5: sum 0–25, × 4 = 0–100 (higher = better wellbeing → invert for stress display)
-  const who5Raw       = get(16) + get(17) + get(18) + get(19) + get(20)
-  const who5Score     = who5Raw * 4 // 0–100, higher = better
-  const who5Stress    = 100 - who5Score // invert so 0=healthy, 100=poor
+  const who5Raw = get(16) + get(17) + get(18) + get(19) + get(20)
+  const who5Score = who5Raw * 4 // 0–100, higher = better
+  const who5Stress = 100 - who5Score // invert so 0=healthy, 100=poor
 
   // PSS-10: reverse P4(23), P5(24), P7(26), P8(27)
-  const pssRaw = [21,22,23,24,25,26,27,28,29,30].reduce((acc, qi, i) => {
+  const pssRaw = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30].reduce((acc, qi, i) => {
     const q = ALL_QUESTIONS[qi]
     const v = get(qi)
     return acc + (q.reverse ? 4 - v : v)
@@ -198,17 +195,17 @@ function calcAllScores(answers: (number | undefined)[]) {
   const pssScore = Math.round((pssRaw / 40) * 100)
 
   // DASS-21 stress: sum × 2 (standard), range 0–42, normalise to 100
-  const dassRaw   = [31,32,33,34,35,36,37].reduce((s, i) => s + get(i), 0)
+  const dassRaw = [31, 32, 33, 34, 35, 36, 37].reduce((s, i) => s + get(i), 0)
   const dassScore = Math.round((dassRaw / 21) * 100)
 
   // BRS: reverse B2(39), B4(41), B6(43); mean of 6 items (1–5); higher = more resilient → invert for stress
-  const brsRaw = [38,39,40,41,42,43].reduce((acc, qi) => {
+  const brsRaw = [38, 39, 40, 41, 42, 43].reduce((acc, qi) => {
     const q = ALL_QUESTIONS[qi]
     const v = get(qi)
     return acc + (q.reverse ? 6 - v : v)
   }, 0)
-  const brsMean   = brsRaw / 6 // 1–5
-  const brsScore  = Math.round(((brsMean - 1) / 4) * 100) // 0–100 resilience
+  const brsMean = brsRaw / 6 // 1–5
+  const brsScore = Math.round(((brsMean - 1) / 4) * 100) // 0–100 resilience
   const brsStress = 100 - brsScore // invert: low resilience = high stress
 
   const overall = Math.round(msiComposite * 0.35 + pssScore * 0.25 + dassScore * 0.2 + who5Stress * 0.1 + brsStress * 0.1)
@@ -225,11 +222,11 @@ function calcAllScores(answers: (number | undefined)[]) {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function getStressCategory(score: number) {
-  if (score <= 20) return { label: 'Healthy',       color: '#2CE6A6', bg: 'rgba(44,230,166,0.15)' }
-  if (score <= 40) return { label: 'Mild Stress',   color: '#7fffd4', bg: 'rgba(127,255,212,0.12)' }
+  if (score <= 20) return { label: 'Healthy', color: '#2CE6A6', bg: 'rgba(44,230,166,0.15)' }
+  if (score <= 40) return { label: 'Mild Stress', color: '#7fffd4', bg: 'rgba(127,255,212,0.12)' }
   if (score <= 60) return { label: 'Moderate Stress', color: '#F8B84E', bg: 'rgba(248,184,78,0.15)' }
-  if (score <= 80) return { label: 'High Stress',   color: '#FF5A5F', bg: 'rgba(255,90,95,0.15)' }
-  return { label: 'Burnout',                         color: '#c0392b', bg: 'rgba(192,57,43,0.15)' }
+  if (score <= 80) return { label: 'High Stress', color: '#FF5A5F', bg: 'rgba(255,90,95,0.15)' }
+  return { label: 'Burnout', color: '#c0392b', bg: 'rgba(192,57,43,0.15)' }
 }
 
 function currentSection(qi: number): SectionKey {
@@ -359,7 +356,7 @@ function LandingPage({ onStart }: { onStart: () => void }) {
         </div>
         <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
           <h1 style={{ fontFamily: 'Poppins', fontWeight: 800, fontSize: 'clamp(36px,6vw,72px)', lineHeight: 1.1, letterSpacing: '-1px', marginBottom: 24, maxWidth: 800 }}>
-            Measure Your Stress<br /><span className="gradient-text">With Clinical Precision</span>
+            Know Your Stress<br /><span className="gradient-text">Know Yourself</span>
           </h1>
         </div>
         <div className="animate-slide-up" style={{ animationDelay: '0.2s' }}>
@@ -660,10 +657,10 @@ function InfoScreen({ onNext }: { onNext: (info: UserInfo) => void }) {
             </label>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { value: 'none',     label: 'None',          icon: '✓', desc: 'No prior history' },
-                { value: 'physical', label: 'Physical',      icon: '🫀', desc: 'e.g. cardiac, chronic pain, diabetes' },
-                { value: 'mental',   label: 'Mental Health', icon: '🧠', desc: 'e.g. anxiety, depression, PTSD' },
-                { value: 'both',     label: 'Both',          icon: '⚕️', desc: 'Physical & mental health conditions' },
+                { value: 'none', label: 'None', icon: '✓', desc: 'No prior history' },
+                { value: 'physical', label: 'Physical', icon: '🫀', desc: 'e.g. cardiac, chronic pain, diabetes' },
+                { value: 'mental', label: 'Mental Health', icon: '🧠', desc: 'e.g. anxiety, depression, PTSD' },
+                { value: 'both', label: 'Both', icon: '⚕️', desc: 'Physical & mental health conditions' },
               ].map(opt => {
                 const selected = info.previousIllness === opt.value
                 return (
@@ -928,36 +925,9 @@ function ProcessingScreen({ onDone }: { onDone: () => void }) {
 
 // ─── Results Dashboard ────────────────────────────────────────────────────────
 function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAllScores>; userInfo: UserInfo }) {
-  const [activeTab, setActiveTab] = useState<'overview' | 'insights' | 'recommendations'>('overview')
   const overall = getStressCategory(scores.overall)
 
-  const radarData = [
-    { subject: 'Mood', value: Math.max(5, 100 - scores.msiMood) },
-    { subject: 'Stress Load', value: Math.max(5, 100 - scores.msiStress) },
-    { subject: 'Recovery', value: Math.max(5, 100 - scores.msiRecov) },
-    { subject: 'Physical', value: Math.max(5, 100 - scores.msiPhys) },
-    { subject: 'Well-being', value: scores.who5Score },
-    { subject: 'Resilience', value: scores.brsScore },
-  ]
 
-  const insightCards = [
-    { icon: '🧠', label: 'Stress Pattern', value: scores.overall > 60 ? 'Accumulative' : 'Episodic', color: overall.color, desc: scores.overall > 60 ? 'Stress is building over time without adequate recovery windows.' : 'Stress appears in bursts with reasonable recovery between them.' },
-    { icon: '⚡', label: 'Recovery Level', value: scores.brsScore > 60 ? 'Strong' : scores.brsScore > 40 ? 'Moderate' : 'Low', color: scores.brsScore > 60 ? '#2CE6A6' : scores.brsScore > 40 ? '#F8B84E' : '#FF5A5F', desc: 'Your resilience score indicates how quickly you bounce back from stressors.' },
-    { icon: '🎯', label: 'Focus Ability', value: scores.msiStress > 60 ? 'Impaired' : 'Intact', color: scores.msiStress > 60 ? '#FF5A5F' : '#2CE6A6', desc: 'Cognitive performance and sustained attention under current stress load.' },
-    { icon: '💙', label: 'Emotional Load', value: scores.pssScore > 65 ? 'High' : scores.pssScore > 40 ? 'Moderate' : 'Balanced', color: scores.pssScore > 65 ? '#FF5A5F' : scores.pssScore > 40 ? '#F8B84E' : '#2CE6A6', desc: 'Your perceived emotional burden measured by the PSS-10.' },
-    { icon: '🌿', label: 'Well-being Index', value: scores.who5Score >= 60 ? 'Good' : scores.who5Score >= 36 ? 'Moderate' : 'Poor', color: scores.who5Score >= 60 ? '#2CE6A6' : scores.who5Score >= 36 ? '#F8B84E' : '#FF5A5F', desc: 'WHO-5 Well-Being Index — screening positive if score < 50.' },
-  ]
-
-  const recommendations = [
-    { icon: '🌙', label: 'Sleep Hygiene', priority: 'High', tip: 'Aim for 7–9 hours. A consistent schedule and limiting screens 1 hour before bed reduce cortisol levels overnight.' },
-    { icon: '🏃', label: 'Exercise', priority: 'High', tip: 'Even 20 minutes of moderate aerobic activity daily can reduce cortisol levels by up to 26% over time.' },
-    { icon: '🧘', label: 'Mindfulness', priority: 'Medium', tip: '10 minutes of mindfulness daily has been shown to measurably lower PSS-10 scores within 8 weeks.' },
-    { icon: '💨', label: 'Breathing', priority: 'Medium', tip: 'Box breathing: inhale 4s, hold 4s, exhale 4s, hold 4s — repeat 5 times during high-stress moments.' },
-    { icon: '💧', label: 'Hydration', priority: 'Medium', tip: 'Even mild dehydration amplifies perceived stress. Aim for 2–2.5 L of water daily.' },
-    { icon: '⚖️', label: 'Work-Life Balance', priority: 'High', tip: 'Protect at least 2 hours each day for personal recovery — unscheduled, screen-free time.' },
-  ]
-
-  const pc = (p: string) => p === 'High' ? '#FF5A5F' : p === 'Medium' ? '#F8B84E' : '#2CE6A6'
 
   return (
     <div className="min-h-screen pb-20" style={{ zIndex: 1, position: 'relative' }}>
@@ -1045,149 +1015,7 @@ function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAll
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="px-4 mb-6 md:px-12">
-        <div className="flex gap-2 p-1 rounded-2xl w-fit" style={{ background: 'rgba(255,255,255,0.05)' }}>
-          {(['overview', 'insights', 'recommendations'] as const).map(tab => (
-            <button key={tab} onClick={() => setActiveTab(tab)}
-              className="px-5 py-2 rounded-xl text-sm font-medium capitalize"
-              style={{ background: activeTab === tab ? '#2CE6A6' : 'transparent', color: activeTab === tab ? '#071A15' : 'rgba(255,255,255,0.5)', fontFamily: 'Poppins', transition: 'all 0.2s' }}>
-              {tab}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      {/* ── Overview ── */}
-      {activeTab === 'overview' && (
-        <div className="px-4 md:px-12 space-y-6 animate-fade-in">
-          {/* Comparison bars per the spec */}
-          <div className="glass-strong rounded-3xl p-6 md:p-8">
-            <h3 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 20, marginBottom: 4 }}>Instrument Comparisons</h3>
-            <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, marginBottom: 28 }}>PSS-10, DASS-21, WHO-5, BRS: established, validated measures · MSI: provisional score bands, currently under scientific validation</p>
-            <div className="space-y-7">
-              <AnimatedBar value={scores.msiComposite} color="#F8B84E" label="MSI — Mind Stress Index" sublabel="16 items · provisional, under validation" />
-              <AnimatedBar value={scores.who5Stress}   color="#7fffd4" label="WHO-5 Well-Being (inverted)" sublabel="5 items · higher = lower well-being" />
-              <AnimatedBar value={scores.pssScore}     color="#F8B84E" label="PSS-10 — Perceived Stress" sublabel="10 items" />
-              <AnimatedBar value={scores.dassScore}    color="#F8B84E" label="DASS-21 Stress Subscale" sublabel="7 items" />
-              <AnimatedBar value={scores.brsStress}    color="#2CE6A6" label="BRS — Resilience Deficit" sublabel="6 items · higher = lower resilience" />
-            </div>
-
-            {/* Comparison cards from spec */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-10">
-              {[
-                {
-                  left: { label: 'MSI Mood', value: scores.msiMood, color: '#2CE6A6' },
-                  right: { label: 'WHO-5 (inverted)', value: scores.who5Stress, color: '#7fffd4' },
-                  note: 'Expect opposite direction correlation (r −0.35 to −0.55). Mood distress ↑ when well-being ↓.',
-                },
-                {
-                  left: { label: 'MSI Stress Load', value: scores.msiStress, color: '#2CE6A6' },
-                  right: { label: 'PSS-10', value: scores.pssScore, color: '#F8B84E' },
-                  note: 'Expect same direction (r 0.45 to 0.65). Both measure perceived/behavioural stress load.',
-                },
-                {
-                  left: { label: 'MSI Recovery', value: scores.msiRecov, color: '#2CE6A6' },
-                  right: { label: 'BRS Deficit', value: scores.brsStress, color: '#2CE6A6' },
-                  note: 'Expect opposite direction (r −0.30 to −0.50). Poor recovery correlates with low resilience.',
-                },
-                {
-                  left: { label: 'MSI Physical', value: scores.msiPhys, color: '#2CE6A6' },
-                  right: { label: 'DASS-21 Stress', value: scores.dassScore, color: '#F8B84E' },
-                  note: 'Expect same direction (r 0.35 to 0.55). Physical stress symptoms track DASS stress severity.',
-                },
-              ].map((card, i) => {
-                const diff = card.left.value - card.right.value
-                return (
-                  <div key={i} className="rounded-2xl p-5" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="text-center flex-1">
-                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{card.left.label}</div>
-                        <div style={{ fontFamily: 'Poppins', fontWeight: 800, fontSize: 28, color: card.left.color }}>{card.left.value}</div>
-                      </div>
-                      <div style={{ fontSize: 18, color: 'rgba(255,255,255,0.3)', padding: '0 8px' }}>↔</div>
-                      <div className="text-center flex-1">
-                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{card.right.label}</div>
-                        <div style={{ fontFamily: 'Poppins', fontWeight: 800, fontSize: 28, color: card.right.color }}>{card.right.value}</div>
-                      </div>
-                    </div>
-                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
-                      Δ <span style={{ color: diff > 0 ? '#F8B84E' : '#2CE6A6', fontWeight: 600 }}>{diff > 0 ? '+' : ''}{diff}</span>
-                    </div>
-                    <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.6 }}>{card.note}</p>
-                  </div>
-                )
-              })}
-            </div>
-
-            {/* Footnote per spec */}
-            <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginTop: 24, lineHeight: 1.6 }}>
-              This shows this respondent's scores only. Statistical validity of the MSI is established across the full study sample, not a single response. PSS-10, DASS-21, WHO-5, and BRS are established, published instruments; MSI is currently undergoing its first concurrent-validity study against these gold-standard measures.
-            </p>
-          </div>
-
-          {/* Radar */}
-          <div className="glass-strong rounded-3xl p-6 md:p-8">
-            <h3 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 20, marginBottom: 6 }}>Wellbeing Radar</h3>
-            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13, marginBottom: 24 }}>Higher score = better state across dimensions</p>
-            <div style={{ height: 280 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart data={radarData} outerRadius="75%">
-                  <PolarGrid stroke="rgba(255,255,255,0.1)" />
-                  <PolarAngleAxis dataKey="subject" tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 12, fontFamily: 'Inter' }} />
-                  <Radar dataKey="value" stroke="#2CE6A6" fill="#2CE6A6" fillOpacity={0.15} strokeWidth={2} />
-                </RadarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'insights' && (
-        <div className="px-4 md:px-12 animate-fade-in">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {insightCards.map(card => (
-              <div key={card.label} className="glass-strong rounded-2xl p-6 transition-all"
-                style={{ border: `1px solid ${card.color}20` }}
-                onMouseEnter={e => (e.currentTarget.style.borderColor = `${card.color}50`)}
-                onMouseLeave={e => (e.currentTarget.style.borderColor = `${card.color}20`)}>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style={{ background: `${card.color}15` }}>{card.icon}</div>
-                  <div>
-                    <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>{card.label}</div>
-                    <div style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 16, color: card.color }}>{card.value}</div>
-                  </div>
-                </div>
-                <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.6 }}>{card.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'recommendations' && (
-        <div className="px-4 md:px-12 animate-fade-in">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {recommendations.map(rec => (
-              <div key={rec.label} className="glass-strong rounded-2xl p-6 transition-all"
-                style={{ border: '1px solid rgba(44,230,166,0.12)' }}
-                onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(44,230,166,0.3)')}
-                onMouseLeave={e => (e.currentTarget.style.borderColor = 'rgba(44,230,166,0.12)')}>
-                <div className="flex items-start gap-4">
-                  <div className="text-3xl">{rec.icon}</div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span style={{ fontFamily: 'Poppins', fontWeight: 600, fontSize: 15 }}>{rec.label}</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: `${pc(rec.priority)}20`, color: pc(rec.priority) }}>{rec.priority}</span>
-                    </div>
-                    <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', lineHeight: 1.7 }}>{rec.tip}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Action buttons */}
       <div className="px-4 md:px-12 mt-10">
@@ -1196,9 +1024,9 @@ function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAll
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
               { icon: '📄', label: 'Download PDF', color: '#2CE6A6', action: () => window.print() },
-              { icon: '✉️', label: 'Email Report', color: '#7fffd4', action: () => {} },
+              { icon: '✉️', label: 'Email Report', color: '#7fffd4', action: () => { } },
               { icon: '🔄', label: 'Retake Assessment', color: '#F8B84E', action: () => window.location.reload() },
-              { icon: '📞', label: 'Book Consultation', color: '#FF5A5F', action: () => {} },
+              { icon: '📞', label: 'Book Consultation', color: '#FF5A5F', action: () => { } },
             ].map(btn => (
               <button key={btn.label} onClick={btn.action}
                 className="rounded-2xl p-4 flex flex-col items-center gap-2 text-center"
@@ -1242,7 +1070,7 @@ export default function App() {
         const calculatedScores = calcAllScores(answers)
         setScores(calculatedScores)
         setScreen('processing')
-        
+
         try {
           await fetch('http://localhost:3001/api/assessments', {
             method: 'POST',
@@ -1293,17 +1121,17 @@ export default function App() {
   return (
     <div style={{ background: '#071A15', minHeight: '100vh', position: 'relative' }}>
       <Particles />
-      {screen === 'landing'     && <LandingPage onStart={() => setScreen('consent')} />}
-      {screen === 'consent'     && <ConsentScreen onNext={() => setScreen('info')} />}
-      {screen === 'info'        && <InfoScreen onNext={info => { setUserInfo(info); setScreen('assessment') }} />}
-      {screen === 'assessment'  && (
+      {screen === 'landing' && <LandingPage onStart={() => setScreen('consent')} />}
+      {screen === 'consent' && <ConsentScreen onNext={() => setScreen('info')} />}
+      {screen === 'info' && <InfoScreen onNext={info => { setUserInfo(info); setScreen('assessment') }} />}
+      {screen === 'assessment' && (
         <AssessmentScreen
           questionIndex={questionIndex} answers={answers}
           onAnswer={handleAnswer} onPrev={handlePrev} onNext={handleNext}
           onExit={() => setScreen('landing')}
         />
       )}
-      {screen === 'transition'  && pendingTransition && (
+      {screen === 'transition' && pendingTransition && (
         <TransitionScreen
           fromSection={pendingTransition}
           completedCount={SECTION_META[pendingTransition].end + 1}
@@ -1311,8 +1139,8 @@ export default function App() {
           onContinue={handleTransitionContinue}
         />
       )}
-      {screen === 'processing'  && <ProcessingScreen onDone={handleProcessingDone} />}
-      {screen === 'results'     && <ResultsScreen scores={scores} userInfo={userInfo} />}
+      {screen === 'processing' && <ProcessingScreen onDone={handleProcessingDone} />}
+      {screen === 'results' && <ResultsScreen scores={scores} userInfo={userInfo} />}
     </div>
   )
 }
