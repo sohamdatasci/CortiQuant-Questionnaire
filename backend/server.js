@@ -104,26 +104,12 @@ app.get('/api/export', async (req, res) => {
       previousIllness: a.userInfo?.previousIllness || '',
       // MSI answers
       ...Object.fromEntries((a.answers?.msi || []).map((v, i) => [`MSI_Q${i + 1}`, v])),
-      // WHO-5 answers
-      ...Object.fromEntries((a.answers?.who5 || []).map((v, i) => [`WHO5_Q${i + 1}`, v])),
-      // PSS-10 answers
-      ...Object.fromEntries((a.answers?.pss || []).map((v, i) => [`PSS_Q${i + 1}`, v])),
-      // DASS-21 answers
-      ...Object.fromEntries((a.answers?.dass || []).map((v, i) => [`DASS_Q${i + 1}`, v])),
-      // BRS answers
-      ...Object.fromEntries((a.answers?.brs || []).map((v, i) => [`BRS_Q${i + 1}`, v])),
       // Scores
       msiComposite: a.scores?.msiComposite ?? '',
       msiMood: a.scores?.msiMood ?? '',
       msiStress: a.scores?.msiStress ?? '',
       msiRecov: a.scores?.msiRecov ?? '',
       msiPhys: a.scores?.msiPhys ?? '',
-      who5Score: a.scores?.who5Score ?? '',
-      who5Stress: a.scores?.who5Stress ?? '',
-      pssScore: a.scores?.pssScore ?? '',
-      dassScore: a.scores?.dassScore ?? '',
-      brsScore: a.scores?.brsScore ?? '',
-      brsStress: a.scores?.brsStress ?? '',
       overall: a.scores?.overall ?? '',
     }));
     

@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 
-// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-type Screen = 'landing' | 'consent' | 'info' | 'assessment' | 'transition' | 'processing' | 'results'
-type SectionKey = 'MSI' | 'WHO5' | 'PSS' | 'DASS' | 'BRS'
+// ─── Types ──────────────────────────────────────────────────────────────────
+type Screen = 'landing' | 'consent' | 'info' | 'assessment' | 'processing' | 'results'
 
 interface UserInfo {
   name: string; age: string; gender: string; occupation: string;
@@ -10,14 +9,12 @@ interface UserInfo {
   previousIllness: string;
 }
 
-// â”€â”€â”€ Question / Answer types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Question / Answer types ──────────────────────────────────────────────────
 interface Question {
   id: string
   text: string
-  section: SectionKey
-  subsection?: string
-  reverse?: boolean
-  answerType: 'msi_mood_emoji' | 'msi_std' | 'who5' | 'pss' | 'dass' | 'brs'
+  subsection: string
+  answerType: 'msi_mood_emoji' | 'msi_std'
 }
 
 // ─── Answer option sets ───────────────────────────────────────────────────────
@@ -38,202 +35,62 @@ const ANSWERS: Record<string, { label: string; emoji: string; value: number }[]>
     { label: 'Often', emoji: '😓', value: 4 },
     { label: 'Always', emoji: '😫', value: 5 },
   ],
-  // WHO-5: At no time=0..All of the time=5
-  who5: [
-    { label: 'At no time', emoji: '😶', value: 0 },
-    { label: 'Some of the time', emoji: '😐', value: 1 },
-    { label: 'Less than half the time', emoji: '🙂', value: 2 },
-    { label: 'More than half the time', emoji: '😊', value: 3 },
-    { label: 'Most of the time', emoji: '😄', value: 4 },
-    { label: 'All of the time', emoji: '🤩', value: 5 },
-  ],
-  // PSS-10: Never=0..Very Often=4
-  pss: [
-    { label: 'Never', emoji: '😌', value: 0 },
-    { label: 'Almost Never', emoji: '🙂', value: 1 },
-    { label: 'Sometimes', emoji: '😐', value: 2 },
-    { label: 'Fairly Often', emoji: '😓', value: 3 },
-    { label: 'Very Often', emoji: '😫', value: 4 },
-  ],
-  // DASS-21: 0–3
-  dass: [
-    { label: 'Did not apply to me at all', emoji: '😌', value: 0 },
-    { label: 'Applied to me some of the time', emoji: '😐', value: 1 },
-    { label: 'Applied to me a considerable degree', emoji: '😓', value: 2 },
-    { label: 'Applied to me very much or most of the time', emoji: '😫', value: 3 },
-  ],
-  // BRS: Strongly Disagree=1..Strongly Agree=5
-  brs: [
-    { label: 'Strongly Disagree', emoji: '😤', value: 1 },
-    { label: 'Disagree', emoji: '😕', value: 2 },
-    { label: 'Neutral', emoji: '😐', value: 3 },
-    { label: 'Agree', emoji: '🙂', value: 4 },
-    { label: 'Strongly Agree', emoji: '😄', value: 5 },
-  ],
 }
 
-// ─── All Questions (flat, 44 total) ─────────────────────────────────────────
+// ─── MSI Questions (16 total) ────────────────────────────────────────────────
 const ALL_QUESTIONS: Question[] = [
-  // MSI — Mood (M1–M4)
-  { id: 'M1', text: "How's your mood been this past week?", section: 'MSI', subsection: 'Mood', answerType: 'msi_mood_emoji' },
-  { id: 'M2', text: "I've felt low or down.", section: 'MSI', subsection: 'Mood', answerType: 'msi_std' },
-  { id: 'M3', text: "I've felt worried or on edge.", section: 'MSI', subsection: 'Mood', answerType: 'msi_std' },
-  { id: 'M4', text: "I've struggled to feel calm or relaxed.", section: 'MSI', subsection: 'Mood', answerType: 'msi_std' },
-  // MSI — Stress Load (S1–S4)
-  { id: 'S1', text: "I've felt nervous or stressed.", section: 'MSI', subsection: 'Stress Load', answerType: 'msi_std' },
-  { id: 'S2', text: "I've felt unable to control important things in my life.", section: 'MSI', subsection: 'Stress Load', answerType: 'msi_std' },
-  { id: 'S3', text: "I've felt like I had too much to handle.", section: 'MSI', subsection: 'Stress Load', answerType: 'msi_std' },
-  { id: 'S4', text: "Small problems have felt bigger than they are.", section: 'MSI', subsection: 'Stress Load', answerType: 'msi_std' },
-  // MSI — Recovery & Support (R1–R4)
-  { id: 'R1', text: "It's taken me a while to feel okay after something stressful.", section: 'MSI', subsection: 'Recovery & Support', answerType: 'msi_std' },
-  { id: 'R2', text: "I've struggled to relax even when I had time to.", section: 'MSI', subsection: 'Recovery & Support', answerType: 'msi_std' },
-  { id: 'R3', text: "I haven't had anyone to talk to when things got hard.", section: 'MSI', subsection: 'Recovery & Support', answerType: 'msi_std' },
-  { id: 'R4', text: "I've felt overwhelmed by everyday tasks.", section: 'MSI', subsection: 'Recovery & Support', answerType: 'msi_std' },
-  // MSI — Physical (PH1–PH4)
-  { id: 'PH1', text: "I've felt tense or on edge in my body.", section: 'MSI', subsection: 'Physical', answerType: 'msi_std' },
-  { id: 'PH2', text: "I've had headaches or tight shoulders/neck.", section: 'MSI', subsection: 'Physical', answerType: 'msi_std' },
-  { id: 'PH3', text: "I've felt tired even after resting.", section: 'MSI', subsection: 'Physical', answerType: 'msi_std' },
-  { id: 'PH4', text: "My stomach or sleep has been off.", section: 'MSI', subsection: 'Physical', answerType: 'msi_std' },
-  // WHO-5 (W1–W5) — public domain, "Over the last two weeks…"
-  { id: 'W1', text: "Over the last two weeks — I have felt cheerful and in good spirits.", section: 'WHO5', answerType: 'who5' },
-  { id: 'W2', text: "Over the last two weeks — I have felt calm and relaxed.", section: 'WHO5', answerType: 'who5' },
-  { id: 'W3', text: "Over the last two weeks — I have felt active and vigorous.", section: 'WHO5', answerType: 'who5' },
-  { id: 'W4', text: "Over the last two weeks — I woke up feeling fresh and rested.", section: 'WHO5', answerType: 'who5' },
-  { id: 'W5', text: "Over the last two weeks — My daily life has been filled with things that interest me.", section: 'WHO5', answerType: 'who5' },
-  // PSS-10 (P1–P10) — "In the last month…"
-  { id: 'P1', text: "In the last month — how often have you been upset because of something that happened unexpectedly?", section: 'PSS', answerType: 'pss' },
-  { id: 'P2', text: "In the last month — how often have you felt that you were unable to control the important things in your life?", section: 'PSS', answerType: 'pss' },
-  { id: 'P3', text: "In the last month — how often have you felt nervous and stressed?", section: 'PSS', answerType: 'pss' },
-  { id: 'P4', text: "In the last month — how often have you felt confident about your ability to handle your personal problems?", section: 'PSS', reverse: true, answerType: 'pss' },
-  { id: 'P5', text: "In the last month — how often have you felt that things were going your way?", section: 'PSS', reverse: true, answerType: 'pss' },
-  { id: 'P6', text: "In the last month — how often have you found that you could not cope with all the things that you had to do?", section: 'PSS', answerType: 'pss' },
-  { id: 'P7', text: "In the last month — how often have you been able to control irritations in your life?", section: 'PSS', reverse: true, answerType: 'pss' },
-  { id: 'P8', text: "In the last month — how often have you felt that you were on top of things?", section: 'PSS', reverse: true, answerType: 'pss' },
-  { id: 'P9', text: "In the last month — how often have you been angered because of things that were outside of your control?", section: 'PSS', answerType: 'pss' },
-  { id: 'P10', text: "In the last month — how often have you felt difficulties were piling up so high that you could not overcome them?", section: 'PSS', answerType: 'pss' },
-  // DASS-21 Stress subscale (D1–D7) — "Over the past week…"
-  { id: 'D1', text: "Over the past week — I found it hard to wind down.", section: 'DASS', answerType: 'dass' },
-  { id: 'D2', text: "Over the past week — I tended to over-react to situations.", section: 'DASS', answerType: 'dass' },
-  { id: 'D3', text: "Over the past week — I felt that I was using a lot of nervous energy.", section: 'DASS', answerType: 'dass' },
-  { id: 'D4', text: "Over the past week — I found myself getting agitated.", section: 'DASS', answerType: 'dass' },
-  { id: 'D5', text: "Over the past week — I found it difficult to relax.", section: 'DASS', answerType: 'dass' },
-  { id: 'D6', text: "Over the past week — I was intolerant of anything that kept me from getting on with what I was doing.", section: 'DASS', answerType: 'dass' },
-  { id: 'D7', text: "Over the past week — I felt that I was rather touchy.", section: 'DASS', answerType: 'dass' },
-  // BRS (B1–B6)
-  { id: 'B1', text: "I tend to bounce back quickly after hard times.", section: 'BRS', answerType: 'brs' },
-  { id: 'B2', text: "I have a hard time making it through stressful events.", section: 'BRS', reverse: true, answerType: 'brs' },
-  { id: 'B3', text: "It does not take me long to recover from a stressful event.", section: 'BRS', answerType: 'brs' },
-  { id: 'B4', text: "It is hard for me to snap back when something bad happens.", section: 'BRS', reverse: true, answerType: 'brs' },
-  { id: 'B5', text: "I usually come through difficult times with little trouble.", section: 'BRS', answerType: 'brs' },
-  { id: 'B6', text: "I tend to take a long time to get over set-backs in my life.", section: 'BRS', reverse: true, answerType: 'brs' },
+  // Mood (M1–M4)
+  { id: 'M1', text: "How's your mood been this past week?", subsection: 'Mood', answerType: 'msi_mood_emoji' },
+  { id: 'M2', text: "I've felt low or down.", subsection: 'Mood', answerType: 'msi_std' },
+  { id: 'M3', text: "I've felt worried or on edge.", subsection: 'Mood', answerType: 'msi_std' },
+  { id: 'M4', text: "I've struggled to feel calm or relaxed.", subsection: 'Mood', answerType: 'msi_std' },
+  // Stress Load (S1–S4)
+  { id: 'S1', text: "I've felt nervous or stressed.", subsection: 'Stress Load', answerType: 'msi_std' },
+  { id: 'S2', text: "I've felt unable to control important things in my life.", subsection: 'Stress Load', answerType: 'msi_std' },
+  { id: 'S3', text: "I've felt like I had too much to handle.", subsection: 'Stress Load', answerType: 'msi_std' },
+  { id: 'S4', text: "Small problems have felt bigger than they are.", subsection: 'Stress Load', answerType: 'msi_std' },
+  // Recovery & Support (R1–R4)
+  { id: 'R1', text: "It's taken me a while to feel okay after something stressful.", subsection: 'Recovery & Support', answerType: 'msi_std' },
+  { id: 'R2', text: "I've struggled to relax even when I had time to.", subsection: 'Recovery & Support', answerType: 'msi_std' },
+  { id: 'R3', text: "I haven't had anyone to talk to when things got hard.", subsection: 'Recovery & Support', answerType: 'msi_std' },
+  { id: 'R4', text: "I've felt overwhelmed by everyday tasks.", subsection: 'Recovery & Support', answerType: 'msi_std' },
+  // Physical (PH1–PH4)
+  { id: 'PH1', text: "I've felt tense or on edge in my body.", subsection: 'Physical', answerType: 'msi_std' },
+  { id: 'PH2', text: "I've had headaches or tight shoulders/neck.", subsection: 'Physical', answerType: 'msi_std' },
+  { id: 'PH3', text: "I've felt tired even after resting.", subsection: 'Physical', answerType: 'msi_std' },
+  { id: 'PH4', text: "My stomach or sleep has been off.", subsection: 'Physical', answerType: 'msi_std' },
 ]
 
-// Section boundaries: index ranges (inclusive)
-const SECTION_META: Record<SectionKey, { start: number; end: number; label: string; color: string; count: number; timeMin: number }> = {
-  MSI: { start: 0, end: 15, label: 'MSI', color: '#2CE6A6', count: 16, timeMin: 4 },
-  WHO5: { start: 16, end: 20, label: 'WHO-5 Well-Being', color: '#7fffd4', count: 5, timeMin: 1 },
-  PSS: { start: 21, end: 30, label: 'PSS-10', color: '#F8B84E', count: 10, timeMin: 2 },
-  DASS: { start: 31, end: 37, label: 'DASS-21 Stress', color: '#F8B84E', count: 7, timeMin: 2 },
-  BRS: { start: 38, end: 43, label: 'Brief Resilience', color: '#2CE6A6', count: 6, timeMin: 1 },
-}
+const TOTAL_Q = ALL_QUESTIONS.length // 16
 
-const SECTION_ORDER: SectionKey[] = ['MSI', 'WHO5', 'PSS', 'DASS', 'BRS']
-const TOTAL_Q = ALL_QUESTIONS.length // 44
-
-// Transition content shown after each section completes
-const TRANSITION_INFO: Record<SectionKey, { title: string; body: string; next: string }> = {
-  MSI: {
-    title: 'MSI Complete!',
-    body: "You've finished the Mind Stress Index. Next is the WHO-5 Well-Being Index — just 5 quick questions about your well-being over the past two weeks.",
-    next: 'Continue to WHO-5 →'
-  },
-  WHO5: {
-    title: 'WHO-5 Complete!',
-    body: 'Great. Now we move to the PSS-10 — the Perceived Stress Scale. 10 questions about the last month.',
-    next: 'Continue to PSS-10 →'
-  },
-  PSS: {
-    title: 'PSS-10 Complete!',
-    body: "Almost there. The DASS-21 Stress subscale has 7 questions about how you've felt over the past week.",
-    next: 'Continue to DASS-21 →'
-  },
-  DASS: {
-    title: 'DASS-21 Complete!',
-    body: "Last section! The Brief Resilience Scale has 6 questions about how you bounce back from hard times.",
-    next: 'Continue to BRS →'
-  },
-  BRS: { title: '', body: '', next: '' }, // triggers processing, not another transition
-}
+const SECTION_COLOR = '#2CE6A6'
 
 // ─── Scoring ─────────────────────────────────────────────────────────────────
 function calcAllScores(answers: (number | undefined)[]) {
   const get = (i: number) => answers[i] ?? 0
 
-  // MSI subscales (each 4 items, raw 4–20, composite 0–100)
-  const msiMoodRaw = get(0) + get(1) + get(2) + get(3)
+  const msiMoodRaw   = get(0) + get(1) + get(2) + get(3)
   const msiStressRaw = get(4) + get(5) + get(6) + get(7)
-  const msiRecovRaw = get(8) + get(9) + get(10) + get(11)
-  const msiPhysRaw = get(12) + get(13) + get(14) + get(15)
-  const msiTotalRaw = msiMoodRaw + msiStressRaw + msiRecovRaw + msiPhysRaw
+  const msiRecovRaw  = get(8) + get(9) + get(10) + get(11)
+  const msiPhysRaw   = get(12) + get(13) + get(14) + get(15)
+  const msiTotalRaw  = msiMoodRaw + msiStressRaw + msiRecovRaw + msiPhysRaw
+
   const msiComposite = Math.round(((msiTotalRaw - 16) / 64) * 100)
-  const msiMood = Math.round(((msiMoodRaw - 4) / 16) * 100)
-  const msiStress = Math.round(((msiStressRaw - 4) / 16) * 100)
-  const msiRecov = Math.round(((msiRecovRaw - 4) / 16) * 100)
-  const msiPhys = Math.round(((msiPhysRaw - 4) / 16) * 100)
+  const msiMood      = Math.round(((msiMoodRaw - 4) / 16) * 100)
+  const msiStress    = Math.round(((msiStressRaw - 4) / 16) * 100)
+  const msiRecov     = Math.round(((msiRecovRaw - 4) / 16) * 100)
+  const msiPhys      = Math.round(((msiPhysRaw - 4) / 16) * 100)
 
-  // WHO-5: sum 0–25, × 4 = 0–100 (higher = better wellbeing → invert for stress display)
-  const who5Raw = get(16) + get(17) + get(18) + get(19) + get(20)
-  const who5Score = who5Raw * 4 // 0–100, higher = better
-  const who5Stress = 100 - who5Score // invert so 0=healthy, 100=poor
-
-  // PSS-10: reverse P4(23), P5(24), P7(26), P8(27)
-  const pssRaw = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30].reduce((acc, qi, i) => {
-    const q = ALL_QUESTIONS[qi]
-    const v = get(qi)
-    return acc + (q.reverse ? 4 - v : v)
-  }, 0)
-  const pssScore = Math.round((pssRaw / 40) * 100)
-
-  // DASS-21 stress: sum × 2 (standard), range 0–42, normalise to 100
-  const dassRaw = [31, 32, 33, 34, 35, 36, 37].reduce((s, i) => s + get(i), 0)
-  const dassScore = Math.round((dassRaw / 21) * 100)
-
-  // BRS: reverse B2(39), B4(41), B6(43); mean of 6 items (1–5); higher = more resilient → invert for stress
-  const brsRaw = [38, 39, 40, 41, 42, 43].reduce((acc, qi) => {
-    const q = ALL_QUESTIONS[qi]
-    const v = get(qi)
-    return acc + (q.reverse ? 6 - v : v)
-  }, 0)
-  const brsMean = brsRaw / 6 // 1–5
-  const brsScore = Math.round(((brsMean - 1) / 4) * 100) // 0–100 resilience
-  const brsStress = 100 - brsScore // invert: low resilience = high stress
-
-  const overall = Math.round(msiComposite * 0.35 + pssScore * 0.25 + dassScore * 0.2 + who5Stress * 0.1 + brsStress * 0.1)
-
-  return {
-    msiComposite, msiMood, msiStress, msiRecov, msiPhys,
-    who5Score, who5Stress,
-    pssScore,
-    dassScore,
-    brsScore, brsStress,
-    overall,
-  }
+  return { msiComposite, msiMood, msiStress, msiRecov, msiPhys, overall: msiComposite }
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function getStressCategory(score: number) {
-  if (score <= 20) return { label: 'Healthy', color: '#2CE6A6', bg: 'rgba(44,230,166,0.15)' }
-  if (score <= 40) return { label: 'Mild Stress', color: '#7fffd4', bg: 'rgba(127,255,212,0.12)' }
+  if (score <= 20) return { label: 'Healthy',         color: '#2CE6A6', bg: 'rgba(44,230,166,0.15)' }
+  if (score <= 40) return { label: 'Mild Stress',     color: '#7fffd4', bg: 'rgba(127,255,212,0.12)' }
   if (score <= 60) return { label: 'Moderate Stress', color: '#F8B84E', bg: 'rgba(248,184,78,0.15)' }
-  if (score <= 80) return { label: 'High Stress', color: '#FF5A5F', bg: 'rgba(255,90,95,0.15)' }
-  return { label: 'Burnout', color: '#c0392b', bg: 'rgba(192,57,43,0.15)' }
-}
-
-function currentSection(qi: number): SectionKey {
-  for (const [key, meta] of Object.entries(SECTION_META)) {
-    if (qi >= meta.start && qi <= meta.end) return key as SectionKey
-  }
-  return 'MSI'
+  if (score <= 80) return { label: 'High Stress',     color: '#FF5A5F', bg: 'rgba(255,90,95,0.15)' }
+  return { label: 'Burnout',                           color: '#c0392b', bg: 'rgba(192,57,43,0.15)' }
 }
 
 // ─── Floating Particles ───────────────────────────────────────────────────────
@@ -284,8 +141,7 @@ function CircularGauge({ value, size = 200 }: { value: number; size?: number }) 
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <div style={{ fontFamily: 'Poppins,sans-serif', fontSize: size * 0.22, fontWeight: 800, color: category.color, lineHeight: 1 }}>{displayed}</div>
-        <div style={{ fontSize: size * 0.07, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>/ 100</div>
+        <div style={{ fontFamily: 'Poppins,sans-serif', fontSize: size * 0.20, fontWeight: 800, color: category.color, lineHeight: 1 }}>{displayed}<span style={{ fontSize: size * 0.11 }}>%</span></div>
         <div style={{ fontSize: size * 0.07, color: category.color, fontWeight: 600, marginTop: 4, textAlign: 'center', padding: '0 8px' }}>{category.label}</div>
       </div>
     </div>
@@ -333,12 +189,11 @@ function NeuralBackground() {
 // ─── Processing steps ─────────────────────────────────────────────────────────
 const PROCESSING_STEPS = [
   'Calculating MSI Composite Score…',
-  'Calculating WHO-5 Well-Being Index…',
-  'Calculating PSS-10 Score…',
-  'Calculating DASS-21 Stress Score…',
-  'Calculating Brief Resilience Score…',
-  'Normalising & Weighting Scores…',
-  'Generating Personalized Stress Profile…',
+  'Scoring Subscales: Mood, Stress Load, Recovery, Physical…',
+  'Normalising Score Bands…',
+  'Analysing Stress Patterns…',
+  'Generating Personalized Insights…',
+  'Building Your Stress Profile…',
 ]
 
 // ─── Landing Page ─────────────────────────────────────────────────────────────
@@ -351,20 +206,20 @@ function LandingPage({ onStart }: { onStart: () => void }) {
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-8"
             style={{ background: 'rgba(44,230,166,0.1)', border: '1px solid rgba(44,230,166,0.25)' }}>
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#2CE6A6', display: 'inline-block', animation: 'pulse-ring 2s infinite' }} />
-            <span style={{ fontSize: 13, color: '#2CE6A6', fontWeight: 500 }}>4 Established Measures + MSI Validation Study</span>
+            <span style={{ fontSize: 13, color: '#2CE6A6', fontWeight: 500 }}>MSI — Stress Validation Study</span>
           </div>
         </div>
         <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
           <h1 style={{ fontFamily: 'Poppins', fontWeight: 800, fontSize: 'clamp(36px,6vw,72px)', lineHeight: 1.1, letterSpacing: '-1px', marginBottom: 24, maxWidth: 800 }}>
-            Know Your Stress<br /><span className="gradient-text">Know Yourself</span>
+            Know Your Stress,<br /><span className="gradient-text">Know Yourself</span>
           </h1>
         </div>
         <div className="animate-slide-up" style={{ animationDelay: '0.2s' }}>
           <p style={{ fontSize: 'clamp(15px,2vw,19px)', color: 'rgba(255,255,255,0.6)', maxWidth: 580, marginBottom: 16, lineHeight: 1.7 }}>
-            CortiQuant administers four established, gold-standard measures — <strong style={{ color: '#fff' }}>WHO-5, PSS-10, DASS-21,</strong> and the <strong style={{ color: '#fff' }}>Brief Resilience Scale</strong> — alongside the <strong style={{ color: '#F8B84E' }}>MSI</strong>, a new self-report screening tool currently undergoing its first scientific validation study.
+          The <strong style={{ color: '#F8B84E' }}>MSI (Mind Stress Index)</strong> is a new self-report screening tool currently undergoing its first scientific validation study. Answer 16 questions across four domains — Mood, Stress Load, Recovery, and Physical — and receive an instant provisional stress profile.
           </p>
           <p className="animate-slide-up" style={{ animationDelay: '0.25s', fontSize: 12, color: 'rgba(255,255,255,0.35)', marginBottom: 40 }}>
-            MSI scores are provisional — not yet empirically validated. For research participation only.
+            MSI scores are provisional — not yet empirically validated. Self-report screening only, not diagnostic.
           </p>
         </div>
         <div className="animate-slide-up grid grid-cols-2 md:grid-cols-4 gap-3 mb-12" style={{ animationDelay: '0.3s', maxWidth: 640, width: '100%' }}>
@@ -379,21 +234,20 @@ function LandingPage({ onStart }: { onStart: () => void }) {
           <button className="btn-primary px-10 py-4 rounded-2xl text-lg accent-glow-strong" onClick={onStart}>
             Start Assessment →
           </button>
-          <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 16 }}>No account required · 100% private · 44 questions across 5 instruments</p>
+          <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 16 }}>No account required · 100% private · 16 questions · ~4 minutes</p>
         </div>
       </div>
 
       {/* Section pills */}
       <div className="animate-slide-up pb-16 flex justify-center px-6" style={{ animationDelay: '0.5s' }}>
         <div className="glass rounded-3xl p-6 accent-glow" style={{ maxWidth: 680, width: '100%' }}>
-          <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 16, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 1 }}>Assessment Instruments</p>
+          <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 16, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 1 }}>MSI Subscales</p>
           <div className="flex flex-wrap gap-3 justify-center">
             {[
-              { label: 'MSI ⚠', desc: '16 items · Provisional, under validation', color: '#F8B84E' },
-              { label: 'WHO-5', desc: '5 items · Well-being index', color: '#7fffd4' },
-              { label: 'PSS-10', desc: '10 items · Perceived stress', color: '#F8B84E' },
-              { label: 'DASS-21', desc: '7 items · Stress subscale', color: '#F8B84E' },
-              { label: 'BRS', desc: '6 items · Resilience', color: '#2CE6A6' },
+              { label: 'Mood', desc: '4 items · M1–M4', color: '#2CE6A6' },
+              { label: 'Stress Load', desc: '4 items · S1–S4', color: '#7fffd4' },
+              { label: 'Recovery & Support', desc: '4 items · R1–R4', color: '#F8B84E' },
+              { label: 'Physical', desc: '4 items · PH1–PH4', color: '#2CE6A6' },
             ].map(s => (
               <div key={s.label} className="px-4 py-3 rounded-2xl" style={{ background: `${s.color}0F`, border: `1px solid ${s.color}25` }}>
                 <div style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 14, color: s.color }}>{s.label}</div>
@@ -523,7 +377,7 @@ function ConsentScreen({ onNext }: { onNext: () => void }) {
         </div>
         <h2 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 28, marginBottom: 8 }}>Informed Consent</h2>
         <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 14, lineHeight: 1.7, marginBottom: 32 }}>
-          The four established instruments (PSS-10, DASS-21, WHO-5, BRS) are published, validated measures. The MSI is a new self-report screening tool currently undergoing its first scientific validation study — its score bands are provisional and not yet empirically validated. Nothing here constitutes medical advice or a clinical diagnosis.
+          The MSI is a new self-report screening tool currently undergoing its first scientific validation study. Its score bands are provisional and not yet empirically validated. Nothing here constitutes medical advice or a clinical diagnosis.
         </p>
         <div className="space-y-4 mb-8">
           {[
@@ -557,7 +411,7 @@ function ConsentScreen({ onNext }: { onNext: () => void }) {
           <span style={{ fontSize: 20 }}>⏱</span>
           <div>
             <div style={{ fontSize: 13, fontWeight: 500 }}>Estimated Completion Time</div>
-            <div style={{ fontSize: 12, color: '#2CE6A6' }}>~10 minutes · 44 questions across 5 instruments</div>
+            <div style={{ fontSize: 12, color: '#2CE6A6' }}>~4 minutes · 16 questions · MSI only</div>
           </div>
         </div>
         <button className="btn-primary w-full py-4 rounded-2xl text-base"
@@ -582,11 +436,11 @@ function InfoScreen({ onNext }: { onNext: (info: UserInfo) => void }) {
       <div className="glass-strong rounded-3xl p-8 md:p-12 animate-slide-up w-full" style={{ maxWidth: 620 }}>
         <div className="flex items-center gap-3 mb-8">
           <div className="flex gap-1">
-            {['Consent', 'Info', 'MSI', 'WHO-5', 'PSS', 'DASS', 'BRS', 'Results'].map((s, i) => (
+            {['Consent', 'Info', 'MSI', 'Results'].map((s, i) => (
               <div key={s} className="rounded-full" style={{ width: i === 1 ? 24 : 8, height: 8, background: i <= 1 ? '#2CE6A6' : 'rgba(255,255,255,0.15)', transition: 'all 0.3s' }} />
             ))}
           </div>
-          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Step 2 of 8</span>
+          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Step 2 of 4</span>
         </div>
         <h2 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 26, marginBottom: 6 }}>Tell Us About Yourself</h2>
         <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 14, marginBottom: 32 }}>This helps us personalise your stress profile.</p>
@@ -657,10 +511,10 @@ function InfoScreen({ onNext }: { onNext: (info: UserInfo) => void }) {
             </label>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { value: 'none', label: 'None', icon: '✓', desc: 'No prior history' },
-                { value: 'physical', label: 'Physical', icon: '🫀', desc: 'e.g. cardiac, chronic pain, diabetes' },
-                { value: 'mental', label: 'Mental Health', icon: '🧠', desc: 'e.g. anxiety, depression, PTSD' },
-                { value: 'both', label: 'Both', icon: '⚕️', desc: 'Physical & mental health conditions' },
+                { value: 'none',     label: 'None',          icon: '✓', desc: 'No prior history' },
+                { value: 'physical', label: 'Physical',      icon: '🫀', desc: 'e.g. cardiac, chronic pain, diabetes' },
+                { value: 'mental',   label: 'Mental Health', icon: '🧠', desc: 'e.g. anxiety, depression, PTSD' },
+                { value: 'both',     label: 'Both',          icon: '⚕️', desc: 'Physical & mental health conditions' },
               ].map(opt => {
                 const selected = info.previousIllness === opt.value
                 return (
@@ -704,22 +558,16 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
   isSubmitting?: boolean; saveError?: string | null;
 }) {
   const q = ALL_QUESTIONS[questionIndex]
-  if (!q) return null // guard: index out of bounds during state transition
-  const sec = SECTION_META[q.section]
   const opts = ANSWERS[q.answerType]
   const current = questionIndex + 1
   const progress = (current / TOTAL_Q) * 100
-  const withinSection = questionIndex - sec.start + 1
-  const timeRemaining = Math.ceil((TOTAL_Q - current) * (10 / TOTAL_Q))
+  const timeRemaining = Math.ceil((TOTAL_Q - current) * 0.25)
   const currentAnswer = answers[questionIndex]
   const isLast = questionIndex === TOTAL_Q - 1
 
-  // Select an answer then auto-advance after a short highlight pause
   const handleSelect = (value: number) => {
     onAnswer(value)
-    if (!isLast) {
-      setTimeout(() => onNext(), 350)
-    }
+    if (!isLast) setTimeout(() => onNext(), 350)
   }
 
   return (
@@ -728,10 +576,10 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
       <div className="glass-strong rounded-2xl p-4 mb-6 sticky top-4" style={{ zIndex: 10 }}>
         <div className="flex items-center justify-between mb-3">
           <div>
-            <div style={{ fontSize: 11, color: sec.color, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>{sec.label}</div>
+            <div style={{ fontSize: 11, color: SECTION_COLOR, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>MSI Assessment</div>
             <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>
-              Question {withinSection} / {sec.count}
-              {q.subsection && <span style={{ color: 'rgba(255,255,255,0.35)', marginLeft: 8 }}>· {q.subsection}</span>}
+              Question {current} / {TOTAL_Q}
+              <span style={{ color: 'rgba(255,255,255,0.35)', marginLeft: 8 }}>· {q.subsection}</span>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -745,7 +593,7 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
           </div>
         </div>
         <div className="rounded-full overflow-hidden" style={{ height: 6, background: 'rgba(255,255,255,0.07)' }}>
-          <div style={{ height: '100%', width: `${progress}%`, background: `linear-gradient(90deg,${sec.color}aa,${sec.color})`, borderRadius: 3, transition: 'width 0.5s ease', boxShadow: `0 0 12px ${sec.color}60` }} />
+          <div style={{ height: '100%', width: `${progress}%`, background: `linear-gradient(90deg,${SECTION_COLOR}aa,${SECTION_COLOR})`, borderRadius: 3, transition: 'width 0.5s ease', boxShadow: `0 0 12px ${SECTION_COLOR}60` }} />
         </div>
       </div>
 
@@ -754,8 +602,8 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
         <div className="w-full" style={{ maxWidth: 660 }}>
           <div className="glass-strong rounded-3xl p-8 md:p-10 accent-glow animate-slide-in" key={questionIndex}>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full mb-6"
-              style={{ background: `${sec.color}15`, border: `1px solid ${sec.color}30` }}>
-              <span style={{ fontSize: 12, color: sec.color, fontWeight: 600 }}>Q{current} of {TOTAL_Q}</span>
+              style={{ background: `${SECTION_COLOR}15`, border: `1px solid ${SECTION_COLOR}30` }}>
+              <span style={{ fontSize: 12, color: SECTION_COLOR, fontWeight: 600 }}>Q{current} of {TOTAL_Q}</span>
               <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>·</span>
               <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>{q.id}</span>
             </div>
@@ -766,12 +614,12 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
               {opts.map(opt => (
                 <div key={opt.value}
                   className={`answer-card glass rounded-2xl p-4 flex items-center gap-4 ${currentAnswer === opt.value ? 'selected' : ''}`}
-                  style={{ border: `1px solid ${currentAnswer === opt.value ? sec.color : 'rgba(255,255,255,0.08)'}` }}
+                  style={{ border: `1px solid ${currentAnswer === opt.value ? SECTION_COLOR : 'rgba(255,255,255,0.08)'}` }}
                   onClick={() => handleSelect(opt.value)}>
                   <div className="text-2xl w-8 text-center flex-shrink-0">{opt.emoji}</div>
                   <div style={{ fontWeight: currentAnswer === opt.value ? 600 : 400, fontSize: 14 }}>{opt.label}</div>
                   {currentAnswer === opt.value && (
-                    <div className="ml-auto rounded-full flex items-center justify-center flex-shrink-0" style={{ width: 24, height: 24, background: sec.color }}>
+                    <div className="ml-auto rounded-full flex items-center justify-center flex-shrink-0" style={{ width: 24, height: 24, background: SECTION_COLOR }}>
                       <span style={{ color: '#071A15', fontSize: 14, fontWeight: 800 }}>✓</span>
                     </div>
                   )}
@@ -779,33 +627,28 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
               ))}
             </div>
 
-            {/* Navigation row — always visible */}
+            {/* Navigation row */}
             <div className="flex items-center justify-between pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
               <button onClick={onPrev} disabled={questionIndex === 0}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all"
+                className="px-4 py-2.5 rounded-xl text-sm font-medium"
                 style={{ background: 'rgba(255,255,255,0.06)', color: questionIndex === 0 ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.7)', cursor: questionIndex === 0 ? 'not-allowed' : 'pointer' }}>
                 ← Back
               </button>
 
-              {/* Dot breadcrumb showing position within current section */}
+              {/* Dot breadcrumb */}
               <div className="flex items-center gap-1.5">
-                {Array.from({ length: sec.count }).map((_, i) => {
-                  const qi = sec.start + i
-                  const isAnswered = answers[qi] !== undefined
-                  const isCurrent = qi === questionIndex
-                  return (
-                    <div key={i} className="rounded-full transition-all"
-                      style={{
-                        width: isCurrent ? 20 : 6,
-                        height: 6,
-                        background: isCurrent ? sec.color : isAnswered ? `${sec.color}60` : 'rgba(255,255,255,0.15)',
-                      }}
-                    />
-                  )
-                })}
+                {ALL_QUESTIONS.map((_, i) => (
+                  <div key={i} className="rounded-full transition-all"
+                    style={{
+                      width: i === questionIndex ? 20 : 6,
+                      height: 6,
+                      background: i === questionIndex ? SECTION_COLOR : answers[i] !== undefined ? `${SECTION_COLOR}60` : 'rgba(255,255,255,0.15)',
+                    }}
+                  />
+                ))}
               </div>
 
-              <button onClick={onExit} className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm transition-all"
+              <button onClick={onExit} className="px-4 py-2.5 rounded-xl text-sm"
                 style={{ background: 'rgba(255,90,95,0.08)', color: 'rgba(255,90,95,0.6)', cursor: 'pointer', border: '1px solid rgba(255,90,95,0.15)' }}
                 onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,90,95,0.15)'; (e.currentTarget as HTMLElement).style.color = '#FF5A5F' }}
                 onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,90,95,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,90,95,0.6)' }}>
@@ -813,7 +656,6 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
               </button>
             </div>
 
-            {/* Submit button — last question only */}
             {isLast && (
               <>
                 {saveError && (
@@ -821,10 +663,7 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
                     {saveError}
                   </div>
                 )}
-                <button
-                  id="submit-assessment-btn"
-                  onClick={onNext}
-                  disabled={currentAnswer === undefined || isSubmitting}
+                <button onClick={onNext} disabled={currentAnswer === undefined || isSubmitting}
                   className="btn-primary w-full py-4 rounded-2xl text-base mt-4 accent-glow"
                   style={{ opacity: (currentAnswer !== undefined && !isSubmitting) ? 1 : 0.4, cursor: (currentAnswer !== undefined && !isSubmitting) ? 'pointer' : 'not-allowed' }}>
                   {isSubmitting ? 'Saving…' : 'Submit Assessment →'}
@@ -832,7 +671,6 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
               </>
             )}
 
-            {/* Hint text for auto-advance */}
             {!isLast && (
               <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', textAlign: 'center', marginTop: 12 }}>
                 Tap an answer to continue automatically
@@ -845,46 +683,6 @@ function AssessmentScreen({ questionIndex, answers, onAnswer, onPrev, onNext, on
   )
 }
 
-// ─── Transition Screen ────────────────────────────────────────────────────────
-function TransitionScreen({ fromSection, completedCount, totalDone, onContinue }: {
-  fromSection: SectionKey; completedCount: number; totalDone: number; onContinue: () => void
-}) {
-  const info = TRANSITION_INFO[fromSection]
-  const fromMeta = SECTION_META[fromSection]
-  const remaining = TOTAL_Q - totalDone
-
-  return (
-    <div className="min-h-screen flex items-center justify-center px-6" style={{ zIndex: 1, position: 'relative' }}>
-      <div className="glass-strong rounded-3xl p-10 md:p-16 text-center animate-slide-up accent-glow" style={{ maxWidth: 520 }}>
-        <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-8"
-          style={{ background: `linear-gradient(135deg,${fromMeta.color},#1db87e)`, boxShadow: `0 0 40px ${fromMeta.color}40` }}>
-          <span style={{ fontSize: 36 }}>✓</span>
-        </div>
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-6"
-          style={{ background: `${fromMeta.color}15`, border: `1px solid ${fromMeta.color}35` }}>
-          <span style={{ fontSize: 13, color: fromMeta.color, fontWeight: 600 }}>{fromMeta.label} Completed</span>
-        </div>
-        <h2 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 28, marginBottom: 16 }}>{info.title}</h2>
-        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 15, lineHeight: 1.7, marginBottom: 40 }}>{info.body}</p>
-        <div className="grid grid-cols-3 gap-3 mb-10">
-          {[
-            { label: 'Done', value: `${completedCount}` },
-            { label: 'Remaining', value: `${remaining}` },
-            { label: 'Time Left', value: `~${Math.ceil(remaining * (10 / TOTAL_Q))} min` },
-          ].map(s => (
-            <div key={s.label} className="rounded-2xl p-4" style={{ background: 'rgba(255,255,255,0.04)' }}>
-              <div style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 22, color: fromMeta.color }}>{s.value}</div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>{s.label}</div>
-            </div>
-          ))}
-        </div>
-        <button className="btn-primary w-full py-4 rounded-2xl text-base accent-glow" onClick={onContinue}>
-          {info.next}
-        </button>
-      </div>
-    </div>
-  )
-}
 
 // ─── Processing Screen ────────────────────────────────────────────────────────
 function ProcessingScreen({ onDone }: { onDone: () => void }) {
@@ -937,7 +735,6 @@ function ProcessingScreen({ onDone }: { onDone: () => void }) {
 // ─── Results Dashboard ────────────────────────────────────────────────────────
 function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAllScores>; userInfo: UserInfo }) {
   const overall = getStressCategory(scores.overall)
-  const [activeTab, setActiveTab] = useState('overview')
 
   return (
     <div className="min-h-screen pb-20" style={{ zIndex: 1, position: 'relative' }}>
@@ -971,9 +768,9 @@ function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAll
               </div>
             </div>
             <div className="flex-1 w-full">
-              <h2 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 22, marginBottom: 8 }}>Overall Stress Index</h2>
+              <h2 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 22, marginBottom: 8 }}>MSI Composite Score</h2>
               <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 14, lineHeight: 1.7, marginBottom: 24 }}>
-                Your composite score of <strong style={{ color: overall.color }}>{scores.overall}/100</strong> is weighted across all 5 instruments. The four established measures (PSS-10, DASS-21, WHO-5, BRS) carry greater scientific weight; the MSI is a new screening tool being tested for correlation with these gold-standard instruments.
+                Your MSI score of <strong style={{ color: overall.color }}>{scores.overall}/100</strong> is derived from 16 questions across four subscales. Provisional score bands — not yet empirically validated.
               </p>
               {/* MSI subscale mini-bars */}
               <div style={{ marginBottom: 16 }}>
@@ -1024,97 +821,22 @@ function ResultsScreen({ scores, userInfo }: { scores: ReturnType<typeof calcAll
           </div>
         </div>
       </div>
-      
 
-      {/* ── Overview ── */}
-      {activeTab === 'overview' && (
-        <div className="px-4 md:px-12 space-y-6 animate-fade-in">
-          {/* Comparison bars per the spec */}
-          <div className="glass-strong rounded-3xl p-6 md:p-8">
-            <h3 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 20, marginBottom: 4 }}>Instrument Comparisons</h3>
-            <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, marginBottom: 28 }}>PSS-10, DASS-21, WHO-5, BRS: established, validated measures · MSI: provisional score bands, currently under scientific validation</p>
-            <div className="space-y-7">
-              <AnimatedBar value={scores.msiComposite} color="#F8B84E" label="MSI — Mind Stress Index" sublabel="16 items · provisional, under validation" />
-              <AnimatedBar value={scores.who5Stress}   color="#7fffd4" label="WHO-5 Well-Being (inverted)" sublabel="5 items · higher = lower well-being" />
-              <AnimatedBar value={scores.pssScore}     color="#F8B84E" label="PSS-10 — Perceived Stress" sublabel="10 items" />
-              <AnimatedBar value={scores.dassScore}    color="#F8B84E" label="DASS-21 Stress Subscale" sublabel="7 items" />
-              <AnimatedBar value={scores.brsStress}    color="#2CE6A6" label="BRS — Resilience Deficit" sublabel="6 items · higher = lower resilience" />
-            </div>
-
-            {/* Comparison cards from spec */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-10">
-              {[
-                {
-                  left: { label: 'MSI Mood', value: scores.msiMood, color: '#2CE6A6' },
-                  right: { label: 'WHO-5 (inverted)', value: scores.who5Stress, color: '#7fffd4' },
-                  note: 'Expect opposite direction correlation (r −0.35 to −0.55). Mood distress ↑ when well-being ↓.',
-                },
-                {
-                  left: { label: 'MSI Stress Load', value: scores.msiStress, color: '#2CE6A6' },
-                  right: { label: 'PSS-10', value: scores.pssScore, color: '#F8B84E' },
-                  note: 'Expect same direction (r 0.45 to 0.65). Both measure perceived/behavioural stress load.',
-                },
-                {
-                  left: { label: 'MSI Recovery', value: scores.msiRecov, color: '#2CE6A6' },
-                  right: { label: 'BRS Deficit', value: scores.brsStress, color: '#2CE6A6' },
-                  note: 'Expect opposite direction (r −0.30 to −0.50). Poor recovery correlates with low resilience.',
-                },
-                {
-                  left: { label: 'MSI Physical', value: scores.msiPhys, color: '#2CE6A6' },
-                  right: { label: 'DASS-21 Stress', value: scores.dassScore, color: '#F8B84E' },
-                  note: 'Expect same direction (r 0.35 to 0.55). Physical stress symptoms track DASS stress severity.',
-                },
-              ].map((card, i) => {
-                const diff = card.left.value - card.right.value
-                return (
-                  <div key={i} className="rounded-2xl p-5" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="text-center flex-1">
-                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{card.left.label}</div>
-                        <div style={{ fontFamily: 'Poppins', fontWeight: 800, fontSize: 28, color: card.left.color }}>{card.left.value}</div>
-                      </div>
-                      <div style={{ fontSize: 18, color: 'rgba(255,255,255,0.3)', padding: '0 8px' }}>↔</div>
-                      <div className="text-center flex-1">
-                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{card.right.label}</div>
-                        <div style={{ fontFamily: 'Poppins', fontWeight: 800, fontSize: 28, color: card.right.color }}>{card.right.value}</div>
-                      </div>
-                    </div>
-                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
-                      Δ <span style={{ color: diff > 0 ? '#F8B84E' : '#2CE6A6', fontWeight: 600 }}>{diff > 0 ? '+' : ''}{diff}</span>
-                    </div>
-                    <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.6 }}>{card.note}</p>
-                  </div>
-                )
-              })}
-            </div>
-
-            {/* Footnote per spec */}
-            <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginTop: 24, lineHeight: 1.6 }}>
-              This shows this respondent's scores only. Statistical validity of the MSI is established across the full study sample, not a single response. PSS-10, DASS-21, WHO-5, and BRS are established, published instruments; MSI is currently undergoing its first concurrent-validity study against these gold-standard measures.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Action buttons */}
-      <div className="px-4 md:px-12 mt-10">
+      {/* Subscale breakdown */}
+      <div className="px-4 md:px-12 pb-16 animate-fade-in">
         <div className="glass-strong rounded-3xl p-6 md:p-8">
-          <h3 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 18, marginBottom: 16 }}>What's Next?</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              { icon: '📄', label: 'Download PDF', color: '#2CE6A6', action: () => window.print() },
-              { icon: '🔄', label: 'Retake Assessment', color: '#F8B84E', action: () => window.location.reload() },
-            ].map(btn => (
-              <button key={btn.label} onClick={btn.action}
-                className="rounded-2xl p-4 flex flex-col items-center gap-2 text-center"
-                style={{ background: `${btn.color}10`, border: `1px solid ${btn.color}25`, transition: 'all 0.2s' }}
-                onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = `${btn.color}20`; el.style.borderColor = `${btn.color}50`; el.style.transform = 'translateY(-2px)' }}
-                onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = `${btn.color}10`; el.style.borderColor = `${btn.color}25`; el.style.transform = 'translateY(0)' }}>
-                <span style={{ fontSize: 24 }}>{btn.icon}</span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: btn.color }}>{btn.label}</span>
-              </button>
-            ))}
+          <h3 style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 20, marginBottom: 4 }}>Subscale Breakdown</h3>
+          <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, marginBottom: 28 }}>Provisional score bands — not yet empirically validated</p>
+          <div className="space-y-7">
+            <AnimatedBar value={scores.msiComposite} color="#2CE6A6" label="MSI Composite" sublabel="overall · 16 items" />
+            <AnimatedBar value={scores.msiMood}      color="#7fffd4" label="Mood" sublabel="M1–M4" />
+            <AnimatedBar value={scores.msiStress}    color="#F8B84E" label="Stress Load" sublabel="S1–S4" />
+            <AnimatedBar value={scores.msiRecov}     color="#F8B84E" label="Recovery & Support" sublabel="R1–R4" />
+            <AnimatedBar value={scores.msiPhys}      color="#FF5A5F" label="Physical" sublabel="PH1–PH4" />
           </div>
+          <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginTop: 20, lineHeight: 1.6 }}>
+            This shows this respondent's scores only. Statistical validity of the MSI is established across the full study sample, not a single response.
+          </p>
         </div>
       </div>
     </div>
@@ -1128,9 +850,7 @@ export default function App() {
   const [answers, setAnswers] = useState<(number | undefined)[]>(Array(TOTAL_Q).fill(undefined))
   const [userInfo, setUserInfo] = useState<UserInfo>({ name: '', age: '', gender: '', occupation: '', workingHours: '', sleepHours: '', exerciseFrequency: '', email: '', previousIllness: '' })
   const [scores, setScores] = useState(calcAllScores([]))
-  // Track which section transition is pending
-  const [pendingTransition, setPendingTransition] = useState<SectionKey | null>(null)
-  // Submission guard
+
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -1139,58 +859,41 @@ export default function App() {
   }
 
   const handleNext = async () => {
-    const q = ALL_QUESTIONS[questionIndex]
-    if (!q) return
-    const meta = SECTION_META[q.section]
-    const isLastInSection = questionIndex === meta.end
+    if (questionIndex === TOTAL_Q - 1) {
+      if (isSubmitting) return
+      setIsSubmitting(true)
+      setSaveError(null)
 
-    if (isLastInSection) {
-      if (q.section === 'BRS') {
-        // All done — save to backend FIRST, then show results
-        if (isSubmitting) return // prevent double-submit
-        setIsSubmitting(true)
-        setSaveError(null)
+      const calculatedScores = calcAllScores(answers)
+      setScores(calculatedScores)
 
-        const calculatedScores = calcAllScores(answers)
-
-        try {
-          const res = await fetch('http://localhost:3002/api/assessments', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              userInfo,
-              answers: {
-                msi: answers.slice(SECTION_META.MSI.start, SECTION_META.MSI.end + 1),
-                who5: answers.slice(SECTION_META.WHO5.start, SECTION_META.WHO5.end + 1),
-                pss: answers.slice(SECTION_META.PSS.start, SECTION_META.PSS.end + 1),
-                dass: answers.slice(SECTION_META.DASS.start, SECTION_META.DASS.end + 1),
-                brs: answers.slice(SECTION_META.BRS.start, SECTION_META.BRS.end + 1)
-              },
-              scores: calculatedScores
-            })
+      try {
+        const res = await fetch('http://localhost:3002/api/assessments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userInfo,
+            answers: {
+              msi: answers
+            },
+            scores: calculatedScores
           })
+        })
 
-          if (!res.ok) {
-            const errBody = await res.json().catch(() => ({}))
-            throw new Error(errBody.error || `Server error ${res.status}`)
-          }
-
-          const saved = await res.json()
-          console.log('Assessment saved successfully. ID:', saved._id)
-
-          // Only navigate after confirmed save
-          setScores(calculatedScores)
-          setScreen('processing')
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : 'Unknown error'
-          console.error('Failed to save assessment:', msg)
-          setSaveError('Unable to save assessment. Please try again.')
-        } finally {
-          setIsSubmitting(false)
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}))
+          throw new Error(errBody.error || `Server error ${res.status}`)
         }
-      } else {
-        setPendingTransition(q.section)
-        setScreen('transition')
+
+        const saved = await res.json()
+        console.log('Assessment saved successfully. ID:', saved._id || saved.assessment?.id)
+        setScreen('processing')
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unknown error'
+        console.error('Failed to save assessment:', msg)
+        setSaveError('Unable to save assessment. Please try again.')
+      } finally {
+        setIsSubmitting(false)
       }
     } else {
       setQuestionIndex(prev => prev + 1)
@@ -1198,20 +901,7 @@ export default function App() {
   }
 
   const handlePrev = () => {
-    if (questionIndex === 0) return
-    const prev = questionIndex - 1
-    const prevQ = ALL_QUESTIONS[prev]
-    // If moving back across a section boundary, go back to that question directly
-    setQuestionIndex(prev)
-    setScreen('assessment')
-  }
-
-  const handleTransitionContinue = () => {
-    if (!pendingTransition) return
-    const meta = SECTION_META[pendingTransition]
-    setQuestionIndex(meta.end + 1) // first question of next section
-    setPendingTransition(null)
-    setScreen('assessment')
+    if (questionIndex > 0) setQuestionIndex(prev => prev - 1)
   }
 
   const handleProcessingDone = useCallback(() => setScreen('results'), [])
@@ -1219,9 +909,9 @@ export default function App() {
   return (
     <div style={{ background: '#071A15', minHeight: '100vh', position: 'relative' }}>
       <Particles />
-      {screen === 'landing' && <LandingPage onStart={() => setScreen('consent')} />}
-      {screen === 'consent' && <ConsentScreen onNext={() => setScreen('info')} />}
-      {screen === 'info' && <InfoScreen onNext={info => { setUserInfo(info); setScreen('assessment') }} />}
+      {screen === 'landing'    && <LandingPage onStart={() => setScreen('consent')} />}
+      {screen === 'consent'    && <ConsentScreen onNext={() => setScreen('info')} />}
+      {screen === 'info'       && <InfoScreen onNext={info => { setUserInfo(info); setScreen('assessment') }} />}
       {screen === 'assessment' && (
         <AssessmentScreen
           questionIndex={questionIndex} answers={answers}
@@ -1231,16 +921,8 @@ export default function App() {
           saveError={saveError}
         />
       )}
-      {screen === 'transition' && pendingTransition && (
-        <TransitionScreen
-          fromSection={pendingTransition}
-          completedCount={SECTION_META[pendingTransition].end + 1}
-          totalDone={SECTION_META[pendingTransition].end + 1}
-          onContinue={handleTransitionContinue}
-        />
-      )}
       {screen === 'processing' && <ProcessingScreen onDone={handleProcessingDone} />}
-      {screen === 'results' && <ResultsScreen scores={scores} userInfo={userInfo} />}
+      {screen === 'results'    && <ResultsScreen scores={scores} userInfo={userInfo} />}
     </div>
   )
 }
